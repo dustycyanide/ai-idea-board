@@ -1,0 +1,27 @@
+{
+  "boardMembers": [
+    {
+      "key": "gemini",
+      "provider": "mock",
+      "model": "mock-gemini",
+      "roleFraming": "independentThinker",
+      "label": "Gemini"
+    },
+    {
+      "key": "opus",
+      "provider": "mock",
+      "model": "mock-opus",
+      "roleFraming": "analyticalReasoner",
+      "label": "Opus"
+    },
+    {
+      "key": "codex",
+      "provider": "mock",
+      "model": "mock-codex",
+      "roleFraming": "builder",
+      "label": "Codex"
+    }
+  ],
+  "implementerLabel": "Codex",
+  "synthesizerLabel": "Codex"
+}

@@ -1,0 +1,27 @@
+{
+  "boardMembers": [
+    {
+      "key": "gemini",
+      "provider": "openrouter",
+      "model": "google/gemini-2.5-pro",
+      "roleFraming": "independentThinker",
+      "label": "Gemini"
+    },
+    {
+      "key": "opus",
+      "provider": "openrouter",
+      "model": "anthropic/claude-opus-4.1",
+      "roleFraming": "analyticalReasoner",
+      "label": "Opus"
+    },
+    {
+      "key": "codex",
+      "provider": "openrouter",
+      "model": "openai/gpt-5.2",
+      "roleFraming": "builder",
+      "label": "Codex"
+    }
+  ],
+  "implementerLabel": "Codex",
+  "synthesizerLabel": "Codex"
+}
