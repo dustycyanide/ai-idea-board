@@ -1,71 +1,63 @@
 # AI Idea Review Board
 
-Run a structured, multi-model startup-idea review with a fixed three-round process:
+You have a new startup idea. The problem isn't generating ideas — it's stress-testing them honestly before you've committed to anything. This tool does that.
 
-1. Round 1: Gemini, Opus, and Codex propose independently.
-2. Round 2: They cross-review and score all proposals.
-3. Round 3: They synthesize final recommendations.
-4. The app assembles a board packet and implementation plan.
-5. Optional milestone build outputs are generated as text artifacts.
+It runs your idea through a structured three-round review between Gemini, Opus, and Codex. They work completely independently in Round 1, cross-examine each other's proposals in Round 2, and converge in Round 3. The output is a board packet you can act on: where they agreed, where they diverged, and a concrete implementation plan ready for Codex to execute.
 
-Prompt templates are loaded directly from `prompts.md` at runtime.
+The whole thing runs unattended. You give it an idea brief, it gives you a board.
 
-## Why this project
+## What you get
 
-- Forces independent first-pass thinking before convergence.
-- Produces auditable artifacts for each stage.
-- Applies quality gates and retries to reduce weak outputs.
-- Keeps prompt text as source-controlled configuration.
+After a run, everything lands in `runs/<timestamp>/`:
 
-## Requirements
+- Three independent proposals, scored and ranked by the board
+- A board packet — agreements, disagreements, and final direction
+- An implementation plan broken into milestones (first milestone = validate the assumption most likely to kill the idea)
+- Optional milestone build drafts
 
-- Python 3.11+
-- An OpenRouter API key for real-provider runs
+Each call is fully captured under `calls/<stage>/<member>/attempt-*/` with the prompt, request, response, and output — so runs are auditable and reproducible.
 
-## Installation
+## Getting started
+
+Requires Python 3.11+ and an [OpenRouter](https://openrouter.ai) API key.
 
 ```bash
 python -m venv .venv
 source .venv/bin/activate
-python -m pip install -U pip
-python -m pip install -e ".[dev]"
+pip install -e ".[dev]"
 ```
-
-## Quick start
-
-1. Set credentials:
 
 ```bash
 export OPENROUTER_API_KEY="your_key_here"
 ```
 
-2. Run with an idea file:
+Write a 2–5 sentence idea brief. A good brief answers: what problem does this solve, who is it for, what constraints exist, and what does success look like. Then run it:
 
 ```bash
-idea-board --idea-file idea.txt --config board_config.example.json
+idea-board --idea "Your idea brief here" --config board_config.example.json
 ```
 
-3. Or pass inline idea text:
+Or from a file:
 
 ```bash
-idea-board --idea "Your 2-5 sentence idea brief" --config board_config.example.json
+idea-board --idea-file ideas/my-idea.md --config board_config.example.json
 ```
 
-## Common commands
+## Common variants
 
-Run with local mock providers:
+Skip milestone generation (stop after board packet + implementation plan):
 
 ```bash
-idea-board --idea-file idea.txt --config board_config.mock.json
+idea-board --idea-file ideas/my-idea.md --config board_config.example.json --skip-build
 ```
 
-Stop after board packet + implementation plan:
+Offline dry run with mock providers — no API key needed:
 
 ```bash
-idea-board --idea-file idea.txt --config board_config.example.json --skip-build
+idea-board --idea-file ideas/my-idea.md --config board_config.mock.json
 ```
 
-CLI help:
+Full CLI reference:
 
 ```bash
 idea-board --help
@@ -79,49 +71,72 @@ pytest
 
 ## Configuration
 
-- `board_config.example.json`: real-provider setup via OpenRouter
-- `board_config.mock.json`: offline/mock setup for local development
-- `prompts.md`: prompt templates and role framings (runtime source of truth)
+- `board_config.example.json` — real-provider setup via OpenRouter
+- `board_config.mock.json` — offline/mock setup for local development
+- `prompts.md` — all prompt templates, version-controlled and loaded at runtime
 
-Optional OpenRouter headers:
+Optional OpenRouter headers: `OPENROUTER_HTTP_REFERER`, `OPENROUTER_X_TITLE`
 
-- `OPENROUTER_HTTP_REFERER`
-- `OPENROUTER_X_TITLE`
+---
 
-## Output layout
+## If you're an agent
 
-Each run writes artifacts under `runs/<timestamp>/`:
+> This section is for agents. If you are a human reading this, everything above is enough to get started.
 
-- `idea_brief.md`
-- `manifest.json`
-- `quality_report.json`
-- `round1/*.md`, `round2/*.md`, `round3/*.md`
-- `r1Bundle.xml`, `r2Bundle.xml`, `r3Bundle.xml`
-- `board_packet.md`
-- `implementation_plan.md`
-- `milestones/milestone-*.md` (unless `--skip-build`)
-- `calls/<stage>/<member>/attempt-*/` with request/response/meta/output artifacts
+### What this codebase is
 
-## Reliability and hardening
+A CLI tool that orchestrates a multi-model idea review process. Three models (Gemini, Opus, Codex) run in parallel through three structured rounds, produce scored proposals, and converge on an implementation handoff. The orchestrator handles provider calls, quality validation, retries, and artifact capture.
 
-- Retry on transient provider failures
-- Required-heading validation for key outputs
-- One automatic retry on validation failures
-- Round 2 quality heuristics to reduce shallow/uniform critique
-- Per-call artifact capture for debugging and reproducibility
+### Entry points
 
-## Project structure
+- `AGENTS.md` — your primary operational guide. Start here for run commands, output structure, and troubleshooting.
+- `idea-intent.md` — design intent and principles behind the system. Read this to understand why things work the way they do.
+- `workflow-map.md` — step-by-step data flow with prompt variable names. Reference when tracing a specific stage.
+- `prompts.md` — all prompt templates at runtime. Do not modify unless intentionally changing system behavior.
 
-- `src/idea_board/`: orchestration and provider code
-- `tests/`: unit tests
-- `workflow-map.md`: end-to-end flow definition
-- `idea-intent.md`: system intent and principles
+### Codebase orientation
 
-## Notes for publishing
+```
+src/idea_board/
+├── cli.py              # Argument parsing and entry point
+├── orchestrator.py     # Round orchestration, fan-out, collection, artifact writing
+├── providers.py        # Provider abstraction and HTTP calls
+├── prompt_library.py   # Loads and resolves prompts from prompts.md
+├── quality.py          # Heading validation and quality heuristics
+├── config.py           # Config loading and schema
+├── render.py           # Output rendering
+└── types.py            # Shared types
 
-This repository includes a `.gitignore` that excludes local/private artifacts by default, including:
+tests/                  # Unit tests (pytest)
+docs/                   # Knowledge base and Mintlify site
+```
 
-- `runs/`
-- `ideas/`
-- `idea.txt`
-- virtualenvs, caches, and packaging build artifacts
+### Key conventions
+
+- Prompt templates live in `prompts.md`, not inline in code. Loading is handled by `prompt_library.py`.
+- Config files (`board_config.*.json`) control which providers/models are used. Swapping models doesn't require code changes.
+- Every LLM call writes its full request, response, and output to `calls/<stage>/<member>/attempt-*/`. Check there first when debugging a bad output.
+- Round 2 has a quality gate — weak critique patterns trigger one automatic retry. Details in `quality.py`.
+- `manifest.json` in each run directory captures the prompt hashes, config, and hardening policy used. Use this to reproduce a run exactly.
+
+### Adding a new idea
+
+```bash
+mkdir -p ideas
+cat > ideas/my-idea.md << 'EOF'
+What problem does this solve?
+Who is it for?
+What constraints exist?
+What does success look like?
+EOF
+
+idea-board --idea-file ideas/my-idea.md --config board_config.example.json
+```
+
+### Docs
+
+The `docs/` directory contains:
+- Mintlify-based web docs under `guides/` and `reference/`
+- Knowledge-base markdown files (`ARCHITECTURE.md`, `design-docs/`, `exec-plans/`) as the agent system of record
+
+See `docs/AGENTS.md` for docs-writing conventions.
